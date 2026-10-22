@@ -17,7 +17,6 @@
 	} = $props();
 
 	let pathname = $derived(page.url.pathname);
-	let firstPathElement = $derived(pathname.split('/').filter(Boolean)[0] ?? '');
 	let remainingPath = $derived(pathname.split('/').filter(Boolean).slice(1).join('/'));
 </script>
 

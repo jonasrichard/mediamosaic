@@ -5,8 +5,6 @@ export interface DirectoryEntry {
 }
 
 export interface Thumbnail {
-  relativeBasePath: string;
-  absoluteBasePath: string;
   thumbnailName: string;
   positionX: number;
   width: number;

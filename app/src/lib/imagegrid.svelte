@@ -3,6 +3,7 @@
     import ThumbnailComponent from '$lib/thumbnail.svelte';
 	import { bytesToKB } from '$lib/util';
 	import dustbinIcon from '$lib/assets/dustbin.png';
+	import { page } from '$app/state';
 
     let { thumbnails = $bindable() }: { thumbnails: Thumbnail[] } = $props();
 	let selectedCount = $derived.by(() => thumbnails.filter((t: Thumbnail) => t.selected).length);
@@ -11,11 +12,14 @@
 	let selectedIndex = $state(-1);
 	let mainImageSrc = $state('');
 
+	let pathname = $derived(page.url.pathname);
+	let remainingPath = $derived(pathname.split('/').filter(Boolean).slice(1).join('/'));
+
 	function navigate(delta: number) {
 		if (thumbnails.length === 0) return;
 		selectedIndex = (selectedIndex + delta + thumbnails.length) % thumbnails.length;
 		const thumb = thumbnails[selectedIndex];
-		mainImageSrc = `/api/file/serve/${thumb.relativeBasePath}/${thumb.originalName}`;
+		mainImageSrc = `/api/file/serve/${remainingPath}/${thumb.originalName}`;
 	}
 
 	function handleKeydown(e: KeyboardEvent) {
@@ -44,7 +48,7 @@
             return;
         }
 
-		const paths = selected.map((t) => `${t.relativeBasePath}/${t.originalName}`);
+		const paths = selected.map((t) => `${remainingPath}/${t.originalName}`);
 		const res = await fetch('/api/delete', {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
@@ -124,9 +128,9 @@
         aria-label="Dismiss image"
 		href="/"
         onclick={(e) => {
+			e.preventDefault();
             mainImageSrc = '';
             selectedIndex = -1;
-			e.preventDefault();
         }}>
         <img
             id="main-image"
