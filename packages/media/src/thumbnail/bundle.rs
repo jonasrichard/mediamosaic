@@ -7,9 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::{scanner::directory::Directory, thumbnail::image::Image};
 
 pub struct ImageBundle<'dir> {
-    id: u32,
     absolute_path: PathBuf,
-    relative_path: PathBuf,
     file_name: String,
     height: u32,
     images: Vec<&'dir Image>,
@@ -17,8 +15,6 @@ pub struct ImageBundle<'dir> {
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Thumbnail {
-    pub relative_base_path: String,
-    absolute_base_path: String,
     thumbnail_name: String,
     position_x: u32,
     width: u32,
@@ -51,9 +47,7 @@ impl<'dir> ImageBundle<'dir> {
             }
 
             let bundle = ImageBundle {
-                id,
                 absolute_path: dir.absolute_path.clone(),
-                relative_path: dir.relative_path.clone(),
                 file_name: format!("thumbs_{id}.jpg"),
                 height: image.height,
                 images: Vec::from(&[image]),
@@ -108,8 +102,6 @@ impl<'dir> ImageBundle<'dir> {
         for image in self.images.iter() {
             if image.id == *id {
                 return Some(Thumbnail {
-                    absolute_base_path: self.absolute_path.to_str().unwrap().to_owned(),
-                    relative_base_path: self.relative_path.to_str().unwrap().to_owned(),
                     thumbnail_name: self.file_name.clone(),
                     position_x: offset_x,
                     width: image.width,

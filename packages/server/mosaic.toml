@@ -1,4 +1,0 @@
-gallery_index = "./gallery_index.html"
-logfile = "stdout"
-port = 3002
-root_directory = "/Users/richardjonas/tmp/mosaic-test"

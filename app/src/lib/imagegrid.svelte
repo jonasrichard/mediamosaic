@@ -19,8 +19,7 @@
 	}
 
 	function handleKeydown(e: KeyboardEvent) {
-		if (!mainImageSrc) return;
-		if (e.key === 'Escape') {
+		if (e.key === 'Escape' && mainImageSrc) {
 			mainImageSrc = '';
 			selectedIndex = -1;
 		} else if (e.key === 'ArrowLeft') {

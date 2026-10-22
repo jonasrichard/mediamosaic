@@ -5,10 +5,10 @@ use axum::{
 use log::{debug, info};
 use mosaic_media::{
     scanner::{self, directory::Directory},
-    thumbnail::bundle::ImageBundle,
+    thumbnail::bundle::{ImageBundle, Thumbnail},
 };
 use serde::Serialize;
-use std::sync::Arc;
+use std::{fs::File, io::BufWriter, path::PathBuf, sync::Arc};
 use utoipa::ToSchema;
 
 use crate::AppState;
@@ -137,4 +137,43 @@ pub async fn create_thumbnails_handler(
     } else {
         "Not a directory.".to_string()
     }
+}
+
+pub fn update_bundles_file(bundles_path: &PathBuf) {
+    info!("Updating bundles file: {bundles_path:?}");
+
+    let content = if let Ok(c) = std::fs::read_to_string(bundles_path) {
+        c
+    } else {
+        info!("  No bundles file found, skipping update");
+        return;
+    };
+
+    let thumbnail_base_path = bundles_path.parent().unwrap();
+
+    let thumbnails: Vec<Thumbnail> = serde_json::from_str(&content).unwrap();
+    let mut new_thumbnails = vec![];
+
+    for t in thumbnails {
+        let mut path = PathBuf::from(&thumbnail_base_path);
+        path.push(&t.original_name);
+
+        if path.is_file() {
+            info!(
+                "Keep file {file_name}",
+                file_name = path.file_name().unwrap().to_string_lossy()
+            );
+            new_thumbnails.push(t);
+        } else {
+            info!(
+                "Delete file {file_name}",
+                file_name = path.file_name().unwrap().to_string_lossy()
+            );
+        }
+    }
+
+    let jf = File::create(bundles_path).unwrap();
+    let writer = BufWriter::new(jf);
+
+    serde_json::to_writer_pretty(writer, &new_thumbnails).unwrap();
 }

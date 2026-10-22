@@ -6,7 +6,6 @@ use axum::{
     routing::{get, post},
 };
 use log::info;
-use mosaic_media::thumbnail;
 use serde::Deserialize;
 use tokio::net::TcpListener;
 use utoipa::OpenApi;
@@ -17,8 +16,8 @@ mod api;
 #[derive(OpenApi)]
 #[openapi(
     paths(
-        api::delete_image,
-        api::delete_images,
+        api::file::delete_image,
+        api::file::delete_images,
         api::directory::list_directory_handler,
         api::directory::create_thumbnails_handler,
         api::directory::info_handler,
@@ -40,7 +39,6 @@ struct ApiDoc;
 
 #[derive(Deserialize)]
 pub struct Config {
-    pub gallery_index: String,
     logfile: String,
     port: u16,
     pub root_directory: String,
@@ -73,14 +71,14 @@ async fn main() {
             "/delete/{*path}",
             get({
                 let shared_state = Arc::clone(&state);
-                move |path| api::delete_image(path, shared_state)
+                move |path| api::file::delete_image(path, shared_state)
             }),
         )
         .route(
             "/delete",
             post({
                 let shared_state = Arc::clone(&state);
-                move |body| api::delete_images(shared_state, body)
+                move |body| api::file::delete_images(shared_state, body)
             }),
         );
     let app = api::routes(app, Arc::clone(&state));
@@ -95,39 +93,22 @@ async fn main() {
 }
 
 fn read_args() -> Config {
-    let mut serve_path = None;
-    let mut config_path = Some("mosaic.toml".to_string());
+    let mut config = Config {
+        logfile: String::from("stdout"),
+        port: 3002,
+        root_directory: String::from(""),
+    };
     let mut args = std::env::args();
 
     while let Some(arg) = args.next() {
-        match arg.as_str() {
-            "--config" => {
-                if let Some(arg) = args.next() {
-                    config_path = Some(arg);
-                } else {
-                    eprintln!("Expected argument after --config");
-                    std::process::exit(1);
-                }
+        if arg.as_str() == "--path" {
+            if let Some(arg) = args.next() {
+                config.root_directory = arg;
+            } else {
+                eprintln!("Expected argument after --path");
+                std::process::exit(1);
             }
-            "--path" => {
-                if let Some(arg) = args.next() {
-                    serve_path = Some(arg);
-                } else {
-                    eprintln!("Expected argument after --path");
-                    std::process::exit(1);
-                }
-            }
-            _ => {}
         }
-    }
-
-    println!("Reading config from: {}", config_path.as_ref().unwrap());
-
-    let cfg_file = std::fs::read_to_string(config_path.unwrap()).expect("Cannot find mosaic.toml");
-    let mut config: Config = toml::from_str(&cfg_file).expect("Error parsing mosaic.toml");
-
-    if let Some(root_directory) = serve_path {
-        config.root_directory = root_directory;
     }
 
     config

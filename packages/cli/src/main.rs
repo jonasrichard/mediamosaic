@@ -53,6 +53,7 @@ fn main() {
     }
 }
 
+// Both directory are absolute paths
 fn generate_thumbnails(system_base_dir: &str, root_dir: &str) {
     let mut scanner = Directory::new(system_base_dir, root_dir);
     let image_entries = scanner.list_images();
