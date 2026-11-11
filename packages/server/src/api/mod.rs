@@ -33,6 +33,13 @@ pub fn routes(router: Router<()>, state: Arc<AppState>) -> Router<()> {
             }),
         )
         .route(
+            "/directory/summary{*path}",
+            get({
+                let shared_state = Arc::clone(&state);
+                move |path| directory::summarize_directory_handler(path, shared_state)
+            }),
+        )
+        .route(
             "/directory/thumbnail{*path}",
             get({
                 let shared_state = Arc::clone(&state);

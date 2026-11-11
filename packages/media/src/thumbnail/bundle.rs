@@ -1,4 +1,4 @@
-use std::{ffi::OsString, path::PathBuf, time::Instant};
+use std::{ffi::OsString, path::{Path, PathBuf}, time::Instant};
 
 use image::RgbImage;
 use log::debug;
@@ -20,7 +20,7 @@ pub struct Thumbnail {
     width: u32,
     height: u32,
     pub original_name: String,
-    file_size: u32,
+    pub file_size: u32,
 }
 
 impl<'dir> ImageBundle<'dir> {
@@ -121,5 +121,15 @@ impl<'dir> ImageBundle<'dir> {
         }
 
         None
+    }
+
+    pub fn read_bundle_file(path: &Path) -> Vec<Thumbnail> {
+        if let Ok(file) = std::fs::File::open(path) {
+            if let Ok(thumbnails) = serde_json::from_reader(file) {
+                return thumbnails;
+            }
+        }
+
+        Vec::new()
     }
 }

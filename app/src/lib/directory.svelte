@@ -1,8 +1,10 @@
 <script lang="ts">
-	import type { DirectoryEntry } from '$lib/types';
-	import { joinPaths } from '$lib/util';
+	import type { DirectoryEntry, DirectorySummary } from '$lib/types';
+	import { bytesToKB, joinPaths } from '$lib/util';
 
-	let { entries, containingPath }: { entries: DirectoryEntry[], containingPath: string } = $props();
+	let { entries, containingPath, summaries }: { entries: DirectoryEntry[], containingPath: string, summaries: DirectorySummary[] } = $props();
+
+	const summaryFor = (name: string) => summaries?.find((s: DirectorySummary) => s.name === name);
 </script>
 
 <style lang="css">
@@ -25,13 +27,21 @@
 </style>
 
 <div class="directory">
+	{entries.length} entries
 	{#each entries as entry}
 		<div class="item">
 			{#if entry.entryType === 'directory'}
 				<a href={joinPaths('/directory', containingPath, entry.name)}>{entry.name}</a>
+				{@const info = summaryFor(entry.name)}
+				{#if info}
+					<span class="summary">
+						{info.fileCount ?? 0} files
+						<small>{bytesToKB(info.size)}</small>
+					</span>
+				{/if}
 			{:else}
 				<a href={joinPaths('/image', containingPath, entry.name)}
-					>{joinPaths(containingPath, entry.name)}</a
+					>{entry.name}</a
 				>
 			{/if}
 		</div>

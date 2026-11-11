@@ -1,7 +1,9 @@
 <script lang="ts">
 	import wrenchIcon from '$lib/assets/wrench-tool.png';
+	import { bytesToKB } from '$lib/util';
+	import type { DirectorySummary } from '$lib/types';
 
-    let { generateThumbnails = $bindable(), path } = $props();
+    let { generateThumbnails = $bindable(), path, summaries } : { generateThumbnails: boolean, path: string, summaries: DirectorySummary[] } = $props();
 
 	function breadcrumbs() {
 		const parts = path.split('/').filter((p: any) => p);
@@ -38,6 +40,13 @@
 		{#each breadcrumbs() as crumb, index}
 			<a href={`/directory${crumb.path}`}>{crumb.name}</a>{index < breadcrumbs().length - 1 ? ' / ' : ''}
 		{/each}
+
+		{#if summaries}
+			<small>
+				Directory: {summaries.length} &mdash;
+				Total size: {bytesToKB(summaries.reduce((acc, s) => acc + s.size, 0))}
+			</small>
+		{/if}
 	</div>
 	<div>
 		<a href="/" onclick={(e) => { e.preventDefault(); generateThumbnails = true; }}>

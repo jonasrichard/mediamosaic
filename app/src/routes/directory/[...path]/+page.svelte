@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 
-	import type { Thumbnail, DirectoryEntry } from '$lib/types';
+	import type { Thumbnail, DirectoryEntry, DirectorySummary } from '$lib/types';
 	import Breadcrumb from '$lib/breadcrumb.svelte';
 	import Directory from '$lib/directory.svelte';
 	import ImageGrid from '$lib/imagegrid.svelte';
@@ -10,6 +10,7 @@
 
 	let thumbnails = $state([] as Thumbnail[]);
 	let entries = $state([] as DirectoryEntry[]);
+	let summaries = $state([] as DirectorySummary[]);
 
 	let hasThumbnails = $state(false);
 	let generateThumbnails = $state(false);
@@ -18,14 +19,12 @@
 		return {
 			name: item.name,
 			entryType: item.entry_type,
-			size: item.size
+			size: item.total_size
 		};
 	}
 
 	function mapThumbnail(item: any): Thumbnail {
 		return {
-			relativeBasePath: item.relative_base_path,
-			absoluteBasePath: item.absolute_base_path,
 			thumbnailName: item.thumbnail_name,
 			positionX: item.position_x,
 			width: item.width,
@@ -73,6 +72,12 @@
                     		.sort((a: Thumbnail, b: Thumbnail) => a.originalName.localeCompare(b.originalName));
 					}
 
+					summaries = data.map((item: any) => ({
+						name: item.name,
+						fileCount: item.file_count,
+						directoryCount: item.directory_count
+					}));
+
 				}
 			})
 			.catch((err) => {
@@ -99,12 +104,28 @@
 				});
 		}
 	});
+
+	$effect(() => {
+		fetch(`/api/directory/summary${path}`)
+			.then((res) => res.json())
+			.then((data) => {
+				console.log(data);
+				summaries = data.map((item: any) => ({
+					name: item.name,
+					fileCount: item.file_count,
+					size: item.total_size
+				}));
+			})
+			.catch((err) => {
+				console.error('Error fetching directory summary:', err);
+			});
+	});
 </script>
 
-<Breadcrumb path={path} bind:generateThumbnails/>
+<Breadcrumb path={path} bind:generateThumbnails summaries={summaries} />
 
 {#if hasThumbnails}
 	<ImageGrid bind:thumbnails />
 {:else}
-	<Directory containingPath={path} {entries} />
+	<Directory containingPath={path} {entries} {summaries} />
 {/if}

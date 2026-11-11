@@ -4,6 +4,12 @@ export interface DirectoryEntry {
   size: number;
 }
 
+export interface DirectorySummary {
+  name: string;
+  fileCount: number;
+  size: number;
+}
+
 export interface Thumbnail {
   thumbnailName: string;
   positionX: number;

@@ -4,8 +4,7 @@ use axum::{
 };
 use log::{debug, info};
 use mosaic_media::{
-    scanner::{self, directory::Directory},
-    thumbnail::bundle::{ImageBundle, Thumbnail},
+    scanner::{self, directory::Directory}, thumbnail::{bundle::{ImageBundle, Thumbnail}, summary::DirectorySummary},
 };
 use serde::Serialize;
 use std::{fs::File, io::BufWriter, path::PathBuf, sync::Arc};
@@ -17,6 +16,26 @@ use crate::AppState;
 pub struct DirectoryEntry {
     name: String,
     entry_type: String,
+}
+
+impl DirectoryEntry {
+    pub fn read_dir(full_path: &PathBuf) -> Vec<DirectoryEntry> {
+        if let Ok(entries) = full_path.read_dir() {
+            entries
+                .map(|entry| entry.unwrap())
+                .map(|entry| DirectoryEntry {
+                    name: entry.file_name().to_string_lossy().to_string(),
+                    entry_type: if entry.path().is_dir() {
+                        "directory".to_string()
+                    } else {
+                        "file".to_string()
+                    },
+                })
+                .collect()
+        } else {
+            vec![]
+        }
+    }
 }
 
 #[utoipa::path(
@@ -39,23 +58,8 @@ pub async fn list_directory_handler(
     let full_path = scanner::to_absolute_path(&state.config.root_directory, &dir);
     info!("Listing directory: {full_path:?}");
 
-    if let Ok(entries) = full_path.read_dir() {
-        let result = entries
-            .map(|entry| entry.unwrap())
-            .map(|entry| DirectoryEntry {
-                name: entry.file_name().to_string_lossy().to_string(),
-                entry_type: if entry.path().is_dir() {
-                    "directory".to_string()
-                } else {
-                    "file".to_string()
-                },
-            })
-            .collect();
-
-        Json(result)
-    } else {
-        Json(vec![])
-    }
+    let result = DirectoryEntry::read_dir(&full_path);
+    Json(result)
 }
 
 #[utoipa::path(
@@ -82,25 +86,8 @@ pub async fn info_handler(
     if bundle.exists() {
         super::serve_file(&bundle)
     } else {
-        if let Ok(entries) = full_path.read_dir() {
-            let result: Vec<DirectoryEntry> = entries
-                .map(|entry| {
-                    let entry2 = entry.unwrap();
-                    let name = entry2.file_name().to_string_lossy().to_string();
-                    let entry_type = if entry2.path().is_dir() {
-                        "directory".to_string()
-                    } else {
-                        "file".to_string()
-                    };
-
-                    DirectoryEntry { name, entry_type }
-                })
-                .collect();
-
-            Json(result).into_response()
-        } else {
-            Json(Vec::<DirectoryEntry>::new()).into_response()
-        }
+        let result = DirectoryEntry::read_dir(&full_path);
+        Json(result).into_response()
     }
 }
 
@@ -137,6 +124,26 @@ pub async fn create_thumbnails_handler(
     } else {
         "Not a directory.".to_string()
     }
+}
+
+#[utoipa::path(
+    get,
+    path = "/directory/summary/{path}",
+    params(
+        ("path" = String, Path, description = "Relative directory path")
+    ),
+    responses(
+        (status = 200, description = "Directory summary", body = String, content_type = "application/json")
+    ),
+    tag = "media"
+)]
+pub async fn summarize_directory_handler(
+    extract::Path(dir): extract::Path<String>,
+    state: Arc<AppState>,
+) -> Json<Vec<DirectorySummary>> {
+    let full_path = super::relative_to_absolute_path(&state.config.root_directory, &dir);
+    let summaries = DirectorySummary::from_directory(&full_path);
+    Json(summaries)
 }
 
 pub fn update_bundles_file(bundles_path: &PathBuf) {
