@@ -3,23 +3,21 @@
     import ThumbnailComponent from '$lib/thumbnail.svelte';
 	import { bytesToKB } from '$lib/util';
 	import dustbinIcon from '$lib/assets/dustbin.png';
-	import { page } from '$app/state';
 
-    let { thumbnails = $bindable() }: { thumbnails: Thumbnail[] } = $props();
+    let { path, thumbnails = $bindable() }: { path: string, thumbnails: Thumbnail[] } = $props();
 	let selectedCount = $derived.by(() => thumbnails.filter((t: Thumbnail) => t.selected).length);
 	let selectedSize = $derived.by(() => thumbnails.filter((t: Thumbnail) => t.selected).reduce((sum, t) => sum + t.fileSize, 0));
 	let totalSize = $derived.by(() => thumbnails.reduce((sum, t) => sum + t.fileSize, 0));
 	let selectedIndex = $state(-1);
 	let mainImageSrc = $state('');
 
-	let pathname = $derived(page.url.pathname);
-	let remainingPath = $derived(pathname.split('/').filter(Boolean).slice(1).join('/'));
+	//let remainingPath = $derived(path.split('/').filter(Boolean).slice(1).join('/'));
 
 	function navigate(delta: number) {
 		if (thumbnails.length === 0) return;
 		selectedIndex = (selectedIndex + delta + thumbnails.length) % thumbnails.length;
 		const thumb = thumbnails[selectedIndex];
-		mainImageSrc = `/api/file/serve/${remainingPath}/${thumb.originalName}`;
+		mainImageSrc = `/api/file/${path}/${thumb.originalName}`;
 	}
 
 	function handleKeydown(e: KeyboardEvent) {
@@ -48,9 +46,9 @@
             return;
         }
 
-		const paths = selected.map((t) => `${remainingPath}/${t.originalName}`);
-		const res = await fetch('/api/delete', {
-			method: 'POST',
+		const paths = selected.map((t) => `${path}/${t.originalName}`);
+		const res = await fetch('/api/file', {
+			method: 'DELETE',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify(paths)
 		});
@@ -145,6 +143,6 @@
 
 <div class="thumbnails">
     {#each thumbnails as thumbnail, index}
-        <ThumbnailComponent bind:thumbnail={thumbnails[index]} {index} bind:mainImageSrc bind:selectedIndex />
+        <ThumbnailComponent bind:thumbnail={thumbnails[index]} {index} bind:mainImageSrc path={path} bind:selectedIndex />
     {/each}
 </div>

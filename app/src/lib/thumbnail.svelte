@@ -1,23 +1,21 @@
 <script lang="ts">
 	import type { Thumbnail } from '$lib/types';
 	import { bytesToKB } from '$lib/util';
-	import { page } from '$app/state';
 	import selectIcon from '$lib/assets/correct-symbol.png';
 
 	let {
 		index,
 		mainImageSrc = $bindable(),
+		path,
 		selectedIndex = $bindable(),
 		thumbnail = $bindable()
 	}: {
 		index: number;
 		mainImageSrc: string;
+		path: string;
 		selectedIndex: number;
 		thumbnail: Thumbnail;
 	} = $props();
-
-	let pathname = $derived(page.url.pathname);
-	let remainingPath = $derived(pathname.split('/').filter(Boolean).slice(1).join('/'));
 </script>
 
 <style lang="css">
@@ -42,17 +40,17 @@
 	class="thumbnail-container"
 	style:border={index === selectedIndex ? '2px solid #ff7e5f' : '2px solid transparent'}>
 	<a
-		href={`/api/file/serve/${remainingPath}/${thumbnail.originalName}`}
+		href={`/api/file/${path}/${thumbnail.originalName}`}
 		aria-label="View {thumbnail.originalName}"
 		onclick={(e) => {
 			e.preventDefault();
-			mainImageSrc = `/api/file/serve/${remainingPath}/${thumbnail.originalName}`;
+			mainImageSrc = `/api/file/${path}/${thumbnail.originalName}`;
 			selectedIndex = index;
 		}}>
 		<div
 			class="thumbnail-image"
 			aria-label="View {thumbnail.originalName}"
-			style:background-image="url('/api/file/serve/{remainingPath}/{thumbnail.thumbnailName}')"
+			style:background-image="url('/api/file/{path}/{thumbnail.thumbnailName}')"
 			style:background-position="-{thumbnail.positionX}px 0px"
 			style:background-size="cover"
 			style:background-repeat="no-repeat"

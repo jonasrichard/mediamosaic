@@ -1,6 +1,6 @@
 use std::{path::Path, sync::Arc};
 
-use axum::{Json, body::Body, extract, response::Response};
+use axum::{Json, Router, body::Body, extract, response::Response};
 use http::StatusCode;
 use log::{debug, info};
 
@@ -9,9 +9,34 @@ use crate::{
     api::{DeleteImagesRequest, directory},
 };
 
+pub fn routes(router: Router<()>, state: &Arc<AppState>) -> Router<()> {
+    router
+        .route(
+            "/api/file{*path}",
+            axum::routing::get({
+                let shared_state = Arc::clone(&state);
+                move |path| get_file_handler(path, super::get_root_directory(&shared_state))
+            }),
+        )
+        .route(
+            "/api/file{*path}",
+            axum::routing::delete({
+                let shared_state = Arc::clone(&state);
+                move |path| delete_file_handler(path, shared_state)
+            }),
+        )
+        .route(
+            "/api/file",
+            axum::routing::delete({
+                let shared_state = Arc::clone(&state);
+                move |payload| delete_files_handler(shared_state, payload)
+            }),
+        )
+}
+
 #[utoipa::path(
     get,
-    path = "/file/serve/{path}",
+    path = "/api/file{*path}",
     params(
         ("path" = String, Path, description = "Relative file path to serve")
     ),
@@ -21,31 +46,30 @@ use crate::{
     ),
     tag = "media"
 )]
-pub async fn serve_file(
+pub async fn get_file_handler(
     extract::Path(file): extract::Path<String>,
-    state: Arc<AppState>,
+    base_path: std::path::PathBuf,
 ) -> Result<Response<Body>, (StatusCode, String)> {
-    let base_path = Path::new(&state.config.root_directory);
     let mut rel_path = Path::new(&file);
 
     if rel_path.is_absolute() {
         rel_path = rel_path.strip_prefix("/").expect("Cannot join file paths");
     }
 
-    let full_dir = base_path.join(rel_path);
+    let full_path = base_path.join(&rel_path);
 
-    if full_dir.is_dir() {
+    if full_path.is_dir() {
         return Err((StatusCode::BAD_REQUEST, "Path is a directory".to_string()));
     }
 
-    info!("Serving file: {full_dir:?}");
+    info!("Serving file: {full_path:?}");
 
-    Ok(super::serve_file(&full_dir))
+    Ok(serve_file(&full_path))
 }
 
 #[utoipa::path(
-    get,
-    path = "/delete/{path}",
+    delete,
+    path = "/api/file{*path}",
     params(
         ("path" = String, Path, description = "Relative file path to delete")
     ),
@@ -56,11 +80,11 @@ pub async fn serve_file(
     ),
     tag = "media"
 )]
-pub async fn delete_image(
+pub async fn delete_file_handler(
     extract::Path(dir): extract::Path<String>,
     state: Arc<AppState>,
 ) -> Response<Body> {
-    let base_path = Path::new(&state.config.root_directory);
+    let base_path = super::get_root_directory(&state);
     let full_path = base_path.join(dir);
 
     debug!("Deleting file: {full_path:?}");
@@ -87,29 +111,26 @@ pub async fn delete_image(
 }
 
 #[utoipa::path(
-    post,
-    path = "/delete",
+    delete,
+    path = "/api/file",
     request_body = DeleteImagesRequest,
     responses(
         (status = 200, description = "Delete operation completed", body = String, content_type = "text/plain")
     ),
     tag = "media"
 )]
-pub async fn delete_images(
+pub async fn delete_files_handler(
     state: Arc<AppState>,
     Json(payload): Json<DeleteImagesRequest>,
 ) -> Response<Body> {
-    // TODO delete the files from bundles.json at least, so that the UI should
-    // not pick up those thumbnails
-    {
-        let files_to_delete = payload.0;
-        let base_path = Path::new(&state.config.root_directory);
-        let mut bundle_parent_dir = None;
+    let files_to_delete = payload.0;
+    let base_path = super::get_root_directory(&state);
+    let mut bundle_parent_dir = None;
 
-        info!("Files to delete: {files_to_delete:?}");
+    info!("Files to delete: {files_to_delete:?}");
 
         for file in &files_to_delete {
-            let full_path = base_path.join(file);
+            let full_path = super::relative_to_absolute_path(&base_path, file);
 
             if bundle_parent_dir.is_none() {
                 bundle_parent_dir = full_path.parent().map(|p| p.to_path_buf());
@@ -133,11 +154,40 @@ pub async fn delete_images(
             info!("Current dir: {bundle_parent_dir:?}");
             bundle_parent_dir.push("bundles.json");
 
-            directory::update_bundles_file(&bundle_parent_dir);
-        } else {
-            info!("No valid parent directory found for the files to delete.");
-        }
+        directory::update_bundles_file(&bundle_parent_dir);
+    } else {
+        info!("No valid parent directory found for the files to delete.");
     }
 
     Response::builder().body("".into()).unwrap()
+}
+
+pub fn serve_file(path: &std::path::Path) -> Response<Body> {
+    let mut response = Response::builder();
+    let extension = path.extension();
+
+    if extension.is_some() {
+        response = match extension.unwrap().to_ascii_lowercase().to_str().unwrap() {
+        "css" => response.header("Content-Type", "text/css"),
+        "html" => response.header("Content-Type", "text/html"),
+        "jpg" => response.header("Content-Type", "image/jpeg"),
+        "jpeg" => response.header("Content-Type", "image/jpeg"),
+        "js" => response.header("Content-Type", "application/javascript"),
+        "json" => response.header("Content-Type", "application/json"),
+        "png" => response.header("Content-Type", "image/png"),
+        _ => todo!("Unsupported file extension on {path:?}"),
+        }
+    }
+
+    let content = match std::fs::read(path) {
+        Ok(data) => data,
+        Err(e) => {
+            return Response::builder()
+                .status(404)
+                .body(format!("Error serving file {path:?}: {e}").into())
+                .unwrap();
+        }
+    };
+
+    response.body(content.into()).unwrap()
 }

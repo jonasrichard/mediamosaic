@@ -12,7 +12,7 @@ log = { workspace = true }
 mosaic-media = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "sync"] }
+tokio = { version = "1.54.1", features = ["fs", "macros", "rt-multi-thread", "sync"] }
 toml = "1.1.8"
 tower = "0.5.3"
 utoipa = { version = "6.0.0", features = ["axum_extras"] }

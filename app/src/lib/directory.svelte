@@ -2,9 +2,24 @@
 	import type { DirectoryEntry, DirectorySummary } from '$lib/types';
 	import { bytesToKB, joinPaths } from '$lib/util';
 
-	let { entries, containingPath, summaries }: { entries: DirectoryEntry[], containingPath: string, summaries: DirectorySummary[] } = $props();
+	let {
+		entries,
+		containingPath,
+		summaries,
+		path = $bindable()
+	}: {
+		entries: DirectoryEntry[],
+		containingPath: string,
+		summaries: DirectorySummary[],
+		path: string
+	} = $props();
 
 	const summaryFor = (name: string) => summaries?.find((s: DirectorySummary) => s.name === name);
+
+	function selectDirectory(event: MouseEvent, entryName: string) {
+		event.preventDefault();
+		path = joinPaths(containingPath, entryName);
+	}
 </script>
 
 <style lang="css">
@@ -31,7 +46,10 @@
 	{#each entries as entry}
 		<div class="item">
 			{#if entry.entryType === 'directory'}
-				<a href={joinPaths('/directory', containingPath, entry.name)}>{entry.name}</a>
+				<a
+					href={joinPaths('/', containingPath, entry.name)}
+					onclick={(event) => selectDirectory(event, entry.name)}>{entry.name}</a
+				>
 				{@const info = summaryFor(entry.name)}
 				{#if info}
 					<span class="summary">
@@ -47,4 +65,3 @@
 		</div>
 	{/each}
 </div>
-

@@ -7,7 +7,7 @@ bun-dev:
 	cd app && bun dev --port 3001
 
 bun-build:
-	cd app && bun build ./src/app.html --outdir ./dist --minify
+	cd app && bun run build
 
 dev-server:
 	cargo run --package mosaic-server -- --path ${TARGET_DIR}

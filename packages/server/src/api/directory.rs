@@ -1,6 +1,5 @@
 use axum::{
-    Json, extract,
-    response::{IntoResponse, Response},
+    Json, Router, extract, response::{IntoResponse, Response}, routing::{get, post},
 };
 use log::{debug, info};
 use mosaic_media::{
@@ -10,7 +9,41 @@ use serde::Serialize;
 use std::{fs::File, io::BufWriter, path::PathBuf, sync::Arc};
 use utoipa::ToSchema;
 
-use crate::AppState;
+use crate::{AppState, api::file};
+
+pub fn routes(router: Router<()>, state: &Arc<AppState>) -> Router<()> {
+    router
+        .route("/api/directory/{*path}", get({
+            let shared_state = Arc::clone(&state);
+            async move |path| {
+                get_directory_handler(path, shared_state).await
+            }
+        }))
+        .route("/api/directory/info{*path}", get({
+            let shared_state = Arc::clone(&state);
+            async move |path| {
+                info_handler(path, shared_state).await
+            }
+        }))
+        .route("/api/directory/repair{*path}", get({
+            let shared_state = Arc::clone(&state);
+            async move |path| {
+                repair_handler(path, shared_state).await
+            }
+        }))
+        .route("/api/directory/thumbnail{*path}", post({
+            let shared_state = Arc::clone(&state);
+            async move |path| {
+                create_thumbnails_handler(path, shared_state).await
+            }
+        }))
+        .route("/api/directory/summary{*path}", get({
+            let shared_state = Arc::clone(&state);
+            async move |path| {
+                summarize_directory_handler(path, shared_state).await
+            }
+        }))
+}
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct DirectoryEntry {
@@ -40,7 +73,7 @@ impl DirectoryEntry {
 
 #[utoipa::path(
     get,
-    path = "/directory/{path}",
+    path = "/api/directory/{path}",
     params(
         ("path" = String, Path, description = "Relative directory path")
     ),
@@ -49,7 +82,7 @@ impl DirectoryEntry {
     ),
     tag = "media"
 )]
-pub async fn list_directory_handler(
+pub async fn get_directory_handler(
     extract::Path(dir): extract::Path<String>,
     state: Arc<AppState>,
 ) -> Json<Vec<DirectoryEntry>> {
@@ -64,7 +97,7 @@ pub async fn list_directory_handler(
 
 #[utoipa::path(
     get,
-    path = "/info/{path}",
+    path = "/api/directory/info/{path}",
     params(
         ("path" = String, Path, description = "Relative directory or bundle path")
     ),
@@ -84,7 +117,7 @@ pub async fn info_handler(
 
     let bundle = full_path.join("bundles.json");
     if bundle.exists() {
-        super::serve_file(&bundle)
+        file::serve_file(&bundle)
     } else {
         let result = DirectoryEntry::read_dir(&full_path);
         Json(result).into_response()
@@ -92,8 +125,8 @@ pub async fn info_handler(
 }
 
 #[utoipa::path(
-    get,
-    path = "/directory/thumbnail/{path}",
+    post,
+    path = "/api/directory/thumbnail{*path}",
     params(
         ("path" = String, Path, description = "Relative directory path")
     ),
@@ -108,7 +141,7 @@ pub async fn create_thumbnails_handler(
 ) -> String {
     debug!("Request to create thumbnails for dir {dir}");
 
-    let full_path = super::relative_to_absolute_path(&state.config.root_directory, &dir);
+    let full_path = super::relative_to_absolute_path(&super::get_root_directory(&state), &dir);
     info!("Creating thumbnails for directory: {full_path:?}");
 
     if full_path.is_dir() {
@@ -126,9 +159,27 @@ pub async fn create_thumbnails_handler(
     }
 }
 
+pub async fn repair_handler(
+    extract::Path(dir): extract::Path<String>,
+    state: Arc<AppState>,
+) -> String {
+    debug!("Request to repair thumbnails for dir {dir}");
+
+    let full_path = super::relative_to_absolute_path(&super::get_root_directory(&state), &dir);
+    info!("Repairing thumbnails for directory: {full_path:?}");
+
+    if full_path.is_dir() {
+        update_bundles_file(&full_path.join("bundles.json"));
+
+        "Thumbnails repaired.".to_string()
+    } else {
+        "Not a directory.".to_string()
+    }
+}
+
 #[utoipa::path(
     get,
-    path = "/directory/summary/{path}",
+    path = "/api/directory/summary/{path}",
     params(
         ("path" = String, Path, description = "Relative directory path")
     ),

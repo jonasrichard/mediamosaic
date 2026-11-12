@@ -1,9 +1,20 @@
 <script lang="ts">
 	import wrenchIcon from '$lib/assets/wrench-tool.png';
+	import repairIcon from '$lib/assets/refresh-page-option.png';
 	import { bytesToKB } from '$lib/util';
 	import type { DirectorySummary } from '$lib/types';
 
-    let { generateThumbnails = $bindable(), path, summaries } : { generateThumbnails: boolean, path: string, summaries: DirectorySummary[] } = $props();
+    let {
+		generateThumbnails = $bindable(),
+		path = $bindable(),
+		repairThumbnails = $bindable(),
+		summaries
+	} : {
+		generateThumbnails: boolean,
+		path: string,
+		repairThumbnails: boolean,
+		summaries: DirectorySummary[]
+	} = $props();
 
 	function breadcrumbs() {
 		const parts = path.split('/').filter((p: any) => p);
@@ -14,6 +25,12 @@
 			crumbs.push({ name: part, path: currentPath });
 		}
 		return crumbs;
+	}
+
+	function selectDirectory(e: Event, dir: string) {
+		e.preventDefault();
+		path = dir;
+		console.log('Selected directory:', path);
 	}
 </script>
 
@@ -36,9 +53,14 @@
 
 <div id="breadcrumb">
 	<div>
-		<a href="/directory">Root</a> / 
+		<a href="/directory" onclick={(e) => selectDirectory(e, "/")}>Root</a> / 
 		{#each breadcrumbs() as crumb, index}
-			<a href={`/directory${crumb.path}`}>{crumb.name}</a>{index < breadcrumbs().length - 1 ? ' / ' : ''}
+			<a
+				href="{crumb.path}"
+				onclick={(e) => selectDirectory(e, crumb.path)}>
+				{crumb.name}
+			</a>
+			{index < breadcrumbs().length - 1 ? ' / ' : ''}
 		{/each}
 
 		{#if summaries}
@@ -49,6 +71,10 @@
 		{/if}
 	</div>
 	<div>
+		<a href="/" onclick={(e) => { e.preventDefault(); repairThumbnails = true; }}>
+			<img src={repairIcon} alt="Repair thumbnails" class="icon" />
+			Repair thumbnails
+		</a>
 		<a href="/" onclick={(e) => { e.preventDefault(); generateThumbnails = true; }}>
 			<img src={wrenchIcon} alt="Generate thumbnails" class="icon" />
 			Generate thumbnails

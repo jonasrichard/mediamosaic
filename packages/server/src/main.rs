@@ -1,9 +1,11 @@
-use std::{fs::File, sync::Arc};
+use std::{
+    fs::File,
+    path::PathBuf,
+    sync::Arc,
+};
 
 use axum::{
-    Router,
-    response::Redirect,
-    routing::{get, post},
+    Router, routing::get,
 };
 use log::info;
 use serde::Deserialize;
@@ -16,12 +18,10 @@ mod api;
 #[derive(OpenApi)]
 #[openapi(
     paths(
-        api::file::delete_image,
-        api::file::delete_images,
-        api::directory::list_directory_handler,
-        api::directory::create_thumbnails_handler,
-        api::directory::info_handler,
-        api::file::serve_file
+        api::bundle::get_bundle_handler,
+        api::file::get_file_handler,
+        api::file::delete_file_handler,
+        api::file::delete_files_handler,
     ),
     components(
         schemas(
@@ -41,7 +41,8 @@ struct ApiDoc;
 pub struct Config {
     logfile: String,
     port: u16,
-    pub root_directory: String,
+    pub root_directory: PathBuf,
+    pub static_directory: PathBuf,
 }
 
 pub struct AppState {
@@ -62,28 +63,21 @@ async fn main() {
     init_logger(&config.logfile);
 
     let bind_addr = format!("0.0.0.0:{}", config.port);
-
     let state = Arc::new(AppState { config });
-
-    let app = Router::new()
-        .route("/", get(|| async { Redirect::permanent("/serve/") }))
-        .route(
-            "/delete/{*path}",
-            get({
-                let shared_state = Arc::clone(&state);
-                move |path| api::file::delete_image(path, shared_state)
-            }),
-        )
-        .route(
-            "/delete",
-            post({
-                let shared_state = Arc::clone(&state);
-                move |body| api::file::delete_images(shared_state, body)
-            }),
-        );
-    let app = api::routes(app, Arc::clone(&state));
     let openapi = ApiDoc::openapi();
+
+    let app = Router::new();
+    let app = api::routes(app, &Arc::clone(&state));
     let app = app.merge(SwaggerUi::new("/api/docs").url("/api/openapi.json", openapi));
+    let app = app
+        .route("/", get({ 
+            let shared_state = Arc::clone(&state);
+            move || api::file::get_file_handler(axum::extract::Path("index.html".to_string()), api::get_static_directory(&shared_state))
+         }))
+        .route("/{*path}", get({
+            let shared_state = Arc::clone(&state);
+            move |path| api::file::get_file_handler(path, api::get_static_directory(&shared_state))
+        }));
 
     let listener = TcpListener::bind(bind_addr).await.unwrap();
 
@@ -96,18 +90,30 @@ fn read_args() -> Config {
     let mut config = Config {
         logfile: String::from("stdout"),
         port: 3002,
-        root_directory: String::from(""),
+        root_directory: PathBuf::from("."),
+        static_directory: PathBuf::from("./static"),
     };
     let mut args = std::env::args();
 
     while let Some(arg) = args.next() {
-        if arg.as_str() == "--path" {
-            if let Some(arg) = args.next() {
-                config.root_directory = arg;
-            } else {
-                eprintln!("Expected argument after --path");
-                std::process::exit(1);
+        match arg.as_str() {
+            "--static" => {
+                if let Some(arg) = args.next() {
+                    config.static_directory = PathBuf::from(arg);
+                } else {
+                    eprintln!("Expected argument after --static");
+                    std::process::exit(1);
+                }
             }
+            "--path" => {
+                if let Some(arg) = args.next() {
+                    config.root_directory = PathBuf::from(arg);
+                } else {
+                    eprintln!("Expected argument after --path");
+                    std::process::exit(1);
+                }
+            }
+            _ => {}
         }
     }
 
