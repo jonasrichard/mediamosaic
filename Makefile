@@ -13,7 +13,7 @@ dev-server:
 	cargo run --package mosaic-server -- --path ${TARGET_DIR}
 
 prod-server:
-	target/release/mosaic-server --path ${TARGET_DIR}
+	target/release/mosaic-server --path ${TARGET_DIR} --static $PWD/app/build
 
 build:
 	cargo build --release --package mosaic-server

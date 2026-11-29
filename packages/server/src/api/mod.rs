@@ -27,7 +27,7 @@ pub struct ApiError {
 }
 
 pub fn routes(router: Router<()>, state: &Arc<AppState>) -> Router<()> {
-    let sub_routers = vec![
+    let sub_routers = [
         bundle::routes,
         directory::routes,
         file::routes,

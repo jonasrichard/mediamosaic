@@ -14,8 +14,6 @@
 	let generateThumbnails = $state(false);
 	let repairThumbnails = $state(false);
 
-    $inspect(path);
-
 	$effect(() => {
 		fetch(`/api/directory/info${path}`)
 			.then((res) => {
@@ -102,12 +100,45 @@
 				console.error('Error fetching directory summary:', err);
 			});
 	});
+
+	function resetProperties() {
+		hasThumbnails = false;
+		thumbnails = [];
+		entries = [];
+		summaries = [];
+	}
+
+	function onGenerateThumbnails() {
+		resetProperties();
+		generateThumbnails = true;
+	}
+
+	function onSelectDirectory(newPath: string) {
+		resetProperties();
+		path = newPath;
+	}
+
+	function onRepairThumbnails() {
+		resetProperties();
+		repairThumbnails = true;
+	}
+
+	$inspect(hasThumbnails, path)
 </script>
 
-<Breadcrumb bind:path bind:generateThumbnails bind:repairThumbnails summaries={summaries} />
+<Breadcrumb bind:path
+	onGenerateThumbnails={onGenerateThumbnails}
+	onSelectDirectory={onSelectDirectory}
+	onRepairThumbnails={onRepairThumbnails}
+	summaries={summaries} />
 
 {#if hasThumbnails}
 	<ImageGrid {path} bind:thumbnails />
 {:else}
-	<Directory containingPath={path} {entries} bind:path {summaries} />
+	<Directory
+		containingPath={path}
+		{entries}
+		onSelectDirectory={onSelectDirectory}
+		bind:path
+		{summaries} />
 {/if}

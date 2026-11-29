@@ -5,14 +5,16 @@
 	import type { DirectorySummary } from '$lib/types';
 
     let {
-		generateThumbnails = $bindable(),
+		onGenerateThumbnails,
+		onSelectDirectory,
+		onRepairThumbnails,
 		path = $bindable(),
-		repairThumbnails = $bindable(),
 		summaries
 	} : {
-		generateThumbnails: boolean,
+		onGenerateThumbnails: () => void,
+		onSelectDirectory: (newPath: string) => void,
+		onRepairThumbnails: () => void,
 		path: string,
-		repairThumbnails: boolean,
 		summaries: DirectorySummary[]
 	} = $props();
 
@@ -29,8 +31,7 @@
 
 	function selectDirectory(e: Event, dir: string) {
 		e.preventDefault();
-		path = dir;
-		console.log('Selected directory:', path);
+		onSelectDirectory(dir);
 	}
 </script>
 
@@ -71,11 +72,11 @@
 		{/if}
 	</div>
 	<div>
-		<a href="/" onclick={(e) => { e.preventDefault(); repairThumbnails = true; }}>
+		<a href="/" onclick={(e) => { e.preventDefault(); onRepairThumbnails(); }}>
 			<img src={repairIcon} alt="Repair thumbnails" class="icon" />
 			Repair thumbnails
 		</a>
-		<a href="/" onclick={(e) => { e.preventDefault(); generateThumbnails = true; }}>
+		<a href="/" onclick={(e) => { e.preventDefault(); onGenerateThumbnails(); }}>
 			<img src={wrenchIcon} alt="Generate thumbnails" class="icon" />
 			Generate thumbnails
 		</a>

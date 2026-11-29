@@ -6,19 +6,22 @@
 		entries,
 		containingPath,
 		summaries,
-		path = $bindable()
+		path = $bindable(),
+		onSelectDirectory,
 	}: {
 		entries: DirectoryEntry[],
 		containingPath: string,
 		summaries: DirectorySummary[],
-		path: string
+		path: string,
+		onSelectDirectory: (newPath: string) => void
 	} = $props();
 
 	const summaryFor = (name: string) => summaries?.find((s: DirectorySummary) => s.name === name);
 
 	function selectDirectory(event: MouseEvent, entryName: string) {
 		event.preventDefault();
-		path = joinPaths(containingPath, entryName);
+		const newPath = joinPaths(containingPath, entryName);
+		onSelectDirectory(newPath);
 	}
 </script>
 

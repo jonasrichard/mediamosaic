@@ -8,7 +8,7 @@ pub fn routes(router: Router<()>, state: &Arc<AppState>) -> Router<()> {
     router.route(
         "/api/bundle",
         axum::routing::get({
-            let shared_state = Arc::clone(&state);
+            let shared_state = Arc::clone(state);
             move || get_bundle_handler(shared_state)
         }),
     )

@@ -1,48 +1,64 @@
 use axum::{
-    Json, Router, extract, response::{IntoResponse, Response}, routing::{get, post},
+    Json, Router, extract,
+    response::{IntoResponse, Response},
+    routing::{get, post},
 };
 use log::{debug, info};
 use mosaic_media::{
-    scanner::{self, directory::Directory}, thumbnail::{bundle::{ImageBundle, Thumbnail}, summary::DirectorySummary},
+    scanner::{self, directory::Directory},
+    thumbnail::{
+        bundle::{ImageBundle, Thumbnail},
+        summary::DirectorySummary,
+    },
 };
 use serde::Serialize;
-use std::{fs::File, io::BufWriter, path::PathBuf, sync::Arc};
+use std::{
+    fs::File,
+    io::BufWriter,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 use utoipa::ToSchema;
 
 use crate::{AppState, api::file};
 
 pub fn routes(router: Router<()>, state: &Arc<AppState>) -> Router<()> {
     router
-        .route("/api/directory/{*path}", get({
-            let shared_state = Arc::clone(&state);
-            async move |path| {
-                get_directory_handler(path, shared_state).await
-            }
-        }))
-        .route("/api/directory/info{*path}", get({
-            let shared_state = Arc::clone(&state);
-            async move |path| {
-                info_handler(path, shared_state).await
-            }
-        }))
-        .route("/api/directory/repair{*path}", get({
-            let shared_state = Arc::clone(&state);
-            async move |path| {
-                repair_handler(path, shared_state).await
-            }
-        }))
-        .route("/api/directory/thumbnail{*path}", post({
-            let shared_state = Arc::clone(&state);
-            async move |path| {
-                create_thumbnails_handler(path, shared_state).await
-            }
-        }))
-        .route("/api/directory/summary{*path}", get({
-            let shared_state = Arc::clone(&state);
-            async move |path| {
-                summarize_directory_handler(path, shared_state).await
-            }
-        }))
+        .route(
+            "/api/directory/{*path}",
+            get({
+                let shared_state = Arc::clone(state);
+                async move |path| get_directory_handler(path, shared_state).await
+            }),
+        )
+        .route(
+            "/api/directory/info{*path}",
+            get({
+                let shared_state = Arc::clone(state);
+                async move |path| info_handler(path, shared_state).await
+            }),
+        )
+        .route(
+            "/api/directory/repair{*path}",
+            get({
+                let shared_state = Arc::clone(state);
+                async move |path| repair_handler(path, shared_state).await
+            }),
+        )
+        .route(
+            "/api/directory/thumbnail{*path}",
+            post({
+                let shared_state = Arc::clone(state);
+                async move |path| create_thumbnails_handler(path, shared_state).await
+            }),
+        )
+        .route(
+            "/api/directory/summary{*path}",
+            get({
+                let shared_state = Arc::clone(state);
+                async move |path| summarize_directory_handler(path, shared_state).await
+            }),
+        )
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -52,7 +68,7 @@ pub struct DirectoryEntry {
 }
 
 impl DirectoryEntry {
-    pub fn read_dir(full_path: &PathBuf) -> Vec<DirectoryEntry> {
+    pub fn read_dir(full_path: &Path) -> Vec<DirectoryEntry> {
         if let Ok(entries) = full_path.read_dir() {
             entries
                 .map(|entry| entry.unwrap())

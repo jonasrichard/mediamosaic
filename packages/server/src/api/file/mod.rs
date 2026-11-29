@@ -14,21 +14,21 @@ pub fn routes(router: Router<()>, state: &Arc<AppState>) -> Router<()> {
         .route(
             "/api/file{*path}",
             axum::routing::get({
-                let shared_state = Arc::clone(&state);
+                let shared_state = Arc::clone(state);
                 move |path| get_file_handler(path, super::get_root_directory(&shared_state))
             }),
         )
         .route(
             "/api/file{*path}",
             axum::routing::delete({
-                let shared_state = Arc::clone(&state);
+                let shared_state = Arc::clone(state);
                 move |path| delete_file_handler(path, shared_state)
             }),
         )
         .route(
             "/api/file",
             axum::routing::delete({
-                let shared_state = Arc::clone(&state);
+                let shared_state = Arc::clone(state);
                 move |payload| delete_files_handler(shared_state, payload)
             }),
         )
@@ -56,7 +56,7 @@ pub async fn get_file_handler(
         rel_path = rel_path.strip_prefix("/").expect("Cannot join file paths");
     }
 
-    let full_path = base_path.join(&rel_path);
+    let full_path = base_path.join(rel_path);
 
     if full_path.is_dir() {
         return Err((StatusCode::BAD_REQUEST, "Path is a directory".to_string()));
@@ -129,30 +129,30 @@ pub async fn delete_files_handler(
 
     info!("Files to delete: {files_to_delete:?}");
 
-        for file in &files_to_delete {
-            let full_path = super::relative_to_absolute_path(&base_path, file);
+    for file in &files_to_delete {
+        let full_path = super::relative_to_absolute_path(&base_path, file);
 
-            if bundle_parent_dir.is_none() {
-                bundle_parent_dir = full_path.parent().map(|p| p.to_path_buf());
-            }
-
-            if full_path.exists() && full_path.is_file() {
-                match std::fs::remove_file(&full_path) {
-                    Ok(_) => info!("Deleted file: {}", full_path.to_string_lossy()),
-                    Err(e) => info!(
-                        "Failed to delete file: {}. Error: {}",
-                        full_path.to_string_lossy(),
-                        e
-                    ),
-                }
-            } else {
-                info!("File not found: {}", full_path.to_string_lossy());
-            }
+        if bundle_parent_dir.is_none() {
+            bundle_parent_dir = full_path.parent().map(|p| p.to_path_buf());
         }
 
-        if let Some(mut bundle_parent_dir) = bundle_parent_dir {
-            info!("Current dir: {bundle_parent_dir:?}");
-            bundle_parent_dir.push("bundles.json");
+        if full_path.exists() && full_path.is_file() {
+            match std::fs::remove_file(&full_path) {
+                Ok(_) => info!("Deleted file: {}", full_path.to_string_lossy()),
+                Err(e) => info!(
+                    "Failed to delete file: {}. Error: {}",
+                    full_path.to_string_lossy(),
+                    e
+                ),
+            }
+        } else {
+            info!("File not found: {}", full_path.to_string_lossy());
+        }
+    }
+
+    if let Some(mut bundle_parent_dir) = bundle_parent_dir {
+        info!("Current dir: {bundle_parent_dir:?}");
+        bundle_parent_dir.push("bundles.json");
 
         directory::update_bundles_file(&bundle_parent_dir);
     } else {
@@ -166,16 +166,16 @@ pub fn serve_file(path: &std::path::Path) -> Response<Body> {
     let mut response = Response::builder();
     let extension = path.extension();
 
-    if extension.is_some() {
-        response = match extension.unwrap().to_ascii_lowercase().to_str().unwrap() {
-        "css" => response.header("Content-Type", "text/css"),
-        "html" => response.header("Content-Type", "text/html"),
-        "jpg" => response.header("Content-Type", "image/jpeg"),
-        "jpeg" => response.header("Content-Type", "image/jpeg"),
-        "js" => response.header("Content-Type", "application/javascript"),
-        "json" => response.header("Content-Type", "application/json"),
-        "png" => response.header("Content-Type", "image/png"),
-        _ => todo!("Unsupported file extension on {path:?}"),
+    if let Some(ext) = extension {
+        response = match ext.to_ascii_lowercase().to_str().unwrap() {
+            "css" => response.header("Content-Type", "text/css"),
+            "html" => response.header("Content-Type", "text/html"),
+            "jpg" => response.header("Content-Type", "image/jpeg"),
+            "jpeg" => response.header("Content-Type", "image/jpeg"),
+            "js" => response.header("Content-Type", "application/javascript"),
+            "json" => response.header("Content-Type", "application/json"),
+            "png" => response.header("Content-Type", "image/png"),
+            _ => todo!("Unsupported file extension on {path:?}"),
         }
     }
 
